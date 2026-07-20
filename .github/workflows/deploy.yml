@@ -1,0 +1,60 @@
+name: Deploy to GitHub Pages
+
+on:
+  # Build & deploy on every push to main
+  push:
+    branches: [main]
+  # Allow manual runs from the Actions tab
+  workflow_dispatch:
+
+# Permissions needed for the Pages deployment
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only one live deployment at a time; don't cancel an in-progress one
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build
+        env:
+          # Serve assets from /<repo-name>/ so links resolve on Pages.
+          BASE_PATH: /${{ github.event.repository.name }}/
+          # Optional: set a repository variable named VITE_GITHUB_USERNAME
+          # (Settings -> Secrets and variables -> Actions -> Variables) to power
+          # the live GitHub section. Safe to leave empty.
+          VITE_GITHUB_USERNAME: ${{ vars.VITE_GITHUB_USERNAME }}
+        run: npm run build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
